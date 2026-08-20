@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard CS - Recebimentos</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: #0f172a; --card-bg: #1e293b; --text: #f8fafc; --text-muted: #94a3b8; --green: #22c55e; --red: #f43f5e; --border: #334155; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); padding: 40px; }
+    .header { display: flex; align-items: center; justify-content: center; position: relative; margin-bottom: 40px; }
+    .logo-container { position: absolute; left: 0; }
+    .logo-container img { max-width: 220px; height: auto; }
+    h1 { font-size: 1.8rem; color: white; margin: 0; }
+    .filters { background: var(--card-bg); padding: 20px; border-radius: 16px; border: 1px solid var(--border); display: flex; justify-content: center; margin-bottom: 30px; }
+    .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-bottom: 40px; max-width: 800px; margin-left: auto; margin-right: auto; }
+    .card { background: var(--card-bg); padding: 24px; border-radius: 20px; border: 1px solid var(--border); text-align: center; }
+    .card-title { color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem; }
+    .card-valor { font-size: 1.5rem; font-weight: 700; margin-top: 8px; }
+    .secoes { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .secao { background: var(--card-bg); padding: 24px; border-radius: 20px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; }
+    th { font-size: 0.75rem; color: var(--text-muted); padding: 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    td { padding: 12px 10px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="logo-container"><img src="https://github.com/FinanceMobcall1/DashRecebimentos/blob/main/Mobacall_logos%202026-02.png?raw=true" alt="Logo"></div>
+    <h1>Dashboard CS - Recebimentos</h1>
+  </div>
+
+  <div class="filters">
+    <label>Data para filtrar:</label>
+    <input type="date" id="filtroData" onchange="processarDados()">
+  </div>
+
+  <div class="kpis">
+    <div class="card"><div class="card-title">Recebimentos do dia</div><div class="card-valor" id="kpiDia" style="color: var(--green);">R$ 0,00</div></div>
+    <div class="card"><div class="card-title">Total Atrasado</div><div class="card-valor" id="kpiAtrasado" style="color: var(--red);">R$ 0,00</div></div>
+  </div>
+
+  <div class="secoes">
+    <div class="secao"><h2>Recebimentos Filtrados</h2><table id="tabRec"><thead><tr><th>Cliente</th><th>OS</th><th>Data</th><th>Valor</th></tr></thead><tbody></tbody></table></div>
+    <div class="secao"><h2>Clientes em Atraso</h2><table id="tabAtr"><thead><tr><th>Cliente</th><th>Vencim.</th><th>Status</th><th>Obs.</th><th>Valor</th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <script>
+    const URL_REC = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR-7OpnjxnSrgvFo_IaOgQLdz91R3byUvrw2zG7W49zjjek285QyRM9v6AZN-jUgYnZp1i4iGc0VwDE/pub?gid=752535191&single=true&output=csv";
+    const URL_ATR = "https://docs.google.com/spreadsheets/d/e/2PACX-1vR-7OpnjxnSrgvFo_IaOgQLdz91R3byUvrw2zG7W49zjjek285QyRM9v6AZN-jUgYnZp1i4iGc0VwDE/pub?gid=0&single=true&output=csv";
+    let dadosRec = [], dadosAtr = [];
+
+    const formatarMoeda = (v) => "R$ " + parseFloat(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+
+    function carregar() {
+      Papa.parse(URL_REC, { download: true, header: false, skipEmptyLines: true, complete: r => { dadosRec = r.data.slice(1);
+        Papa.parse(URL_ATR, { download: true, header: false, skipEmptyLines: true, complete: r2 => { dadosAtr = r2.data.slice(1);
+          let ontem = new Date(); ontem.setDate(ontem.getDate() - 1);
+          document.getElementById('filtroData').value = ontem.toISOString().split('T')[0];
+          processarDados();
+        }});
+      }});
+    }
+
+    function processarDados() {
+        const fData = document.getElementById('filtroData').value;
+        const tRec = document.querySelector("#tabRec tbody");
+        const tAtr = document.querySelector("#tabAtr tbody");
+        tRec.innerHTML = ""; tAtr.innerHTML = "";
+        let k = { dia: 0, atraso: 0 };
+
+        dadosRec.forEach(l => {
+            let valor = parseFloat(l[5]?.replace(/\./g, "").replace(",", ".")) || 0;
+            let dRaw = l[9];
+            let p = dRaw?.split('/');
+            if(p && p.length === 3 && `${p[2]}-${p[1]}-${p[0]}` === fData) {
+                k.dia += valor;
+                tRec.innerHTML += `<tr><td>${l[4]}</td><td>${l[8]}</td><td>${dRaw}</td><td>${formatarMoeda(valor)}</td></tr>`;
+            }
+        });
+
+        dadosAtr.forEach(l => {
+            let valor = parseFloat(l[4]?.replace(/\./g, "").replace(",", ".")) || 0;
+            k.atraso += valor;
+            tAtr.innerHTML += `<tr><td>${l[2]}</td><td>${l[1]}</td><td>${l[5]}</td><td>${l[7] || "-"}</td><td>${formatarMoeda(valor)}</td></tr>`;
+        });
+
+        document.getElementById("kpiDia").textContent = formatarMoeda(k.dia);
+        document.getElementById("kpiAtrasado").textContent = formatarMoeda(k.atraso);
+    }
+    carregar();
+  </script>
+</body>
+</html>
